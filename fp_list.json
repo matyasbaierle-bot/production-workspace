@@ -1,0 +1,17 @@
+{
+  "Světelná technika 💡": [
+    { "name": "Robe Spiider", "price": 2000 },
+    { "name": "Robe Pointe", "price": 1200 },
+    { "name": "GLP Volkslicht", "price": 500 },
+    { "name": "ADJ TRI64 Profile", "price": 300 }
+  ],
+  "Ground Support & Konstrukce 🏗️": [
+    { "name": "Truss TRIO 290 (mb)", "price": 100, "isTruss": true },
+    { "name": "Truss QD 290 (mb)", "price": 150, "isTruss": true },
+    { "name": "Truss QD 390 (mb)", "price": 200, "isTruss": true }
+  ],
+  "Kabeláž 🔌": [
+    { "name": "XLR kabel", "price": 2, "isCable": true },
+    { "name": "DMX kabel", "price": 2, "isCable": true }
+  ]
+}

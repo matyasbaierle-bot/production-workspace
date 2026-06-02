@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Production Workspace</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --bg-main: #0f172a; --bg-card: #1e293b; --bg-input: #334155;
+            --text-main: #f8fafc; --text-muted: #94a3b8; --accent: #38bdf8;
+            --accent-hover: #0ea5e9; --success: #10b981; --danger: #f43f5e; --border: #475569;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: var(--bg-main); color: var(--text-main); padding: 20px; line-height: 1.5; }
+        .dashboard { max-width: 1500px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; flex-wrap: wrap; gap: 15px; }
+        h1 { font-size: 1.5rem; font-weight: 700; color: #fff; }
+        h1 span { color: var(--accent); }
+        .project-meta { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .project-details-bar { display: flex; gap: 15px; width: 100%; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+        .input-text { background: var(--bg-card); border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
+        .input-text:focus { border-color: var(--accent); outline: none; }
+        
+        .date-range-group { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.15); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); }
+        .date-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+        .input-date { background: transparent; border: none; color: #fff; font-size: 0.9rem; outline: none; cursor: pointer; }
+        .input-date::-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+
+        .grid-layout { display: grid; grid-template-columns: 1fr 1.3fr; gap: 20px; }
+        @media (max-width: 1100px) { .grid-layout { grid-template-columns: 1fr; } }
+        .panel { background: var(--bg-card); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.05); height: fit-content; }
+        .panel-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 15px; color: var(--accent); display: flex; justify-content: space-between; align-items: center; }
+        
+        .custom-item-box { background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px; border: 1px dashed var(--border); margin-bottom: 15px; }
+        .custom-item-box .inputs { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 10px; }
+        .custom-item-box .inputs-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+
+        .stage-manager { margin-bottom: 20px; display: flex; gap: 10px; align-items: center; background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+        
+        .master-accordion { border: 2px solid var(--accent); border-radius: 10px; overflow: hidden; margin-top: 10px; }
+        .master-trigger { width: 100%; background: #1e293b; padding: 15px; text-align: left; border: none; color: #fff; font-size: 1.2rem; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .master-trigger:hover { background: #243249; }
+        .master-content { display: block; padding: 10px; background: rgba(0,0,0,0.1); }
+        .master-accordion.collapsed .master-content { display: none; }
+        .master-trigger .arrow::before { content: "▼"; }
+        .master-accordion.collapsed .master-trigger .arrow::before { content: "▲"; }
+
+        .category-accordion { margin-bottom: 10px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        .category-trigger { width: 100%; background: #243249; padding: 12px 15px; text-align: left; border: none; color: #fff; font-weight: 600; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .category-trigger:hover { background: #2a3b57; }
+        .category-content { display: none; background: rgba(0,0,0,0.15); max-height: 450px; overflow-y: auto; }
+        .category-accordion.active .category-content { display: block; }
+        
+        .item-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; border-bottom: 1px solid rgba(255,255,255,0.05); gap: 10px; }
+        .item-row:last-child { border-bottom: none; }
+        .item-controls { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        
+        .btn { padding: 8px 14px; border-radius: 6px; cursor: pointer; border: none; font-weight: 600; font-size: 0.85rem; transition: all 0.1s; display: inline-flex; align-items: center; gap: 5px; }
+        .btn-primary { background: var(--accent); color: #000; }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-success { background: var(--success); color: #fff; }
+        .btn-danger { background: var(--danger); color: #fff; padding: 5px 10px; }
+
+        .select-input, .cable-select, .truss-select { background: var(--bg-input); color: #fff; border: 1px solid var(--border); padding: 5px; border-radius: 4px; font-size: 0.85rem; }
+        .cart-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .cart-table th, .cart-table td { padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+        .cart-table th { color: var(--text-muted); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; background: rgba(0,0,0,0.1); }
+        
+        .stage-accordion-wrapper { margin-bottom: 15px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+        .stage-group-header { background: #1e293b; color: var(--accent); font-size: 1rem; font-weight: 700; padding: 12px; border-left: 4px solid var(--accent); cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none; }
+        .stage-group-header:hover { background: #243249; }
+        .stage-group-content { padding: 5px; background: rgba(0,0,0,0.05); }
+        .stage-accordion-wrapper.collapsed .stage-group-content { display: none; }
+        .stage-group-header .stage-arrow::before { content: "▼"; }
+        .stage-accordion-wrapper.collapsed .stage-group-header .stage-arrow::before { content: "►"; }
+
+        .qty-input { width: 55px; background: var(--bg-input); border: 1px solid var(--border); color: #fff; padding: 5px; border-radius: 4px; text-align: center; }
+        .controls-footer { margin-top: 20px; display: flex; flex-direction: column; gap: 15px; border-top: 1px solid var(--border); padding-top: 15px; }
+        .footer-top-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+        .price-box { display: flex; flex-direction: column; gap: 4px; text-align: right; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <header>
+            <div>
+                <h1>Production<span>Workspace</span> 🎥</h1>
+                <div class="project-details-bar">
+                    <input type="text" id="project-name" class="input-text" style="width: 250px;" placeholder="📁 Název akce / projektu">
+                    
+                    <div class="date-range-group">
+                        <span class="date-label">📅 OD:</span>
+                        <input type="date" id="project-date-from" class="input-date">
+                        <span class="date-label" style="border-left: 1px solid var(--border); padding-left: 10px;">📆 DO:</span>
+                        <input type="date" id="project-date-to" class="input-date">
+                    </div>
+
+                    <input type="text" id="project-location" class="input-text" style="width: 220px;" placeholder="📍 Místo konání">
+                </div>
+            </div>
+            <div class="project-meta">
+                <button class="btn" style="background:#475569; color:#fff" onclick="exportState()">💾 Uložit rozpracované</button>
+                <button class="btn" style="background:#475569; color:#fff" onclick="document.getElementById('file-input').click()">📂 Nahrát projekt</button>
+                <input type="file" id="file-input" style="display:none" accept=".json" onchange="importState(event)">
+            </div>
+        </header>
+
+        <div class="grid-layout">
+            <div class="panel">
+                <div class="panel-title">🛠️ Technika & Nástroje</div>
+                
+                <div class="custom-item-box">
+                    <div style="font-size:0.85rem; font-weight:600; margin-bottom:8px; color:var(--accent)">➕ Přidat vlastní / atypickou věc:</div>
+                    <div class="inputs">
+                        <input type="text" id="custom-name" class="input-text" style="padding:6px" placeholder="Název věci (např. trubka 2m)">
+                        <input type="number" id="custom-price" class="input-text" style="padding:6px" placeholder="Cena za ks (Kč)" value="0">
+                    </div>
+                    <div class="inputs-bottom">
+                        <input type="text" id="custom-note" class="input-text" style="padding:6px" placeholder="Poznámka (volitelné)">
+                        <select id="custom-stage-select" class="select-input" style="padding:6px; background: var(--bg-input); border-color: var(--border);"></select>
+                    </div>
+                    <button class="btn btn-primary" style="width:100%; padding:6px; justify-content: center;" onclick="addCustomItem()">HODIT DO PROJEKTU 🛒</button>
+                </div>
+
+                <div class="search-container" style="margin-bottom:15px">
+                    <input type="text" id="search" class="input-text" style="width:100%" placeholder="🔍 Rychlé hledání v ceníku (např. Spiider, Truss, XLR...)" oninput="renderCatalog()">
+                </div>
+
+                <div class="master-accordion" id="force-master-container">
+                    <button class="master-trigger" onclick="document.getElementById('force-master-container').classList.toggle('collapsed')">
+                        <span>📦 FORCE ceník</span>
+                        <span class="arrow"></span>
+                    </button>
+                    <div class="master-content" id="catalog-container"></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <div class="panel-title">📋 Sestavení projektu</div>
+                
+                <div class="stage-manager">
+                    <strong style="font-size:0.85rem">🌐 Globální předvýběr:</strong>
+                    <select id="active-stage-select" class="select-input" style="padding:5px 10px; font-size:0.85rem; background:#243249; border-color:var(--accent)" onchange="syncCatalogStageSelects()"></select>
+                    <div id="stage-tags" style="display:flex; gap:5px; flex-wrap:wrap; margin-left:10px;"></div>
+                    <input type="text" id="new-stage-name" class="input-text" style="padding:5px 10px; font-size:0.8rem; width:100px" placeholder="+ Nová Stage">
+                    <button class="btn btn-primary" onclick="addStage()" style="padding:5px 10px;">Přidat</button>
+                </div>
+                
+                <div id="cart-container"></div>
+
+                <div class="controls-footer">
+                    <div class="footer-top-row">
+                        <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:0.9rem">
+                            <input type="checkbox" id="price-toggle" checked onchange="togglePriceDisplay()"> Zobrazovat a exportovat ceny
+                        </label>
+                        
+                        <div style="display:flex; align-items:center; gap:8px; font-size:0.9rem">
+                            <span>Sleva:</span>
+                            <input type="number" id="project-discount" class="input-text" style="width:70px; padding:4px 8px; text-align:center" min="0" max="100" value="0" oninput="calculateTotal()">
+                            <span>%</span>
+                        </div>
+
+                        <div id="price-summary" class="price-box">
+                            <div style="font-size:0.9rem; color:var(--text-muted)">Ceníková cena: <span id="total-price" style="font-weight:600; color:#fff">0</span> Kč</div>
+                            <div id="final-price-wrapper" style="font-weight:600; font-size:1.1rem; color:var(--success); display:none;">
+                                Po slevě: <span id="final-price">0</span> Kč
+                            </div>
+                        </div>
+                    </div>
+                    <button class="btn btn-success" style="width:100%; padding:12px; font-size:1rem; justify-content: center;" onclick="exportToExcel()">🚀 Generovat Seřazený Excel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data se teď načítají asynchronně ze souboru fp_list.json
+        let technikaData = {};
+
+        const delkyKabelu = ["1m", "2m", "5m", "10m", "15m", "20m"];
+        const delkyTrussu = ["1m", "2m", "3m", "4m"];
+        let stages = ["MAINSTAGE", "INDOOR", "CHILLOUT"];
+        let cart = [];
+        let collapsedStages = {};
+
+        window.onload = function() {
+            // NAČTENÍ DAT ZE EXTERNÍHO JSONU
+            fetch('fp_list.json')
+                .then(response => {
+                    if (!response.ok) throw new Error('Nepodařilo se načíst fp_list.json');
+                    return response.json();
+                })
+                .then(data => {
+                    technikaData = data;
+                    renderStages(); 
+                    renderCatalog(); 
+                    renderCart();
+                })
+                .catch(error => {
+                    console.error(error);
+                    alert("Chyba: Soubor 'fp_list.json' musí být ve stejné složce jako index.html a web musí běžet na serveru (např. GitHub Pages).");
+                });
+        };
+
+        function addStage() {
+            const name = document.getElementById('new-stage-name').value.trim().toUpperCase();
+            if (name && !stages.includes(name)) { 
+                stages.push(name); 
+                document.getElementById('new-stage-name').value = ''; 
+                renderStages(); 
+                renderCatalog(); 
+                renderCart(); 
+            }
+        }
+        function removeStage(name) {
+            if (stages.length > 1) { 
+                stages = stages.filter(s => s !== name); 
+                renderStages(); 
+                renderCatalog(); 
+                renderCart(); 
+            }
+        }
+        function renderStages() {
+            document.getElementById('stage-tags').innerHTML = stages.map(s => `
+                <span class="btn" style="background:#334155; color:#fff; padding:3px 8px; font-size:0.75rem; display:flex; align-items:center; gap:5px;">
+                    ${s} <span onclick="removeStage('${s}')" style="cursor:pointer; color:var(--danger); font-weight:bold">×</span>
+                </span>
+            `).join('');
+            
+            const mainSelect = document.getElementById('active-stage-select');
+            const currentMainSelected = mainSelect.value;
+            mainSelect.innerHTML = stages.map(s => `<option value="${s}">${s}</option>`).join('');
+            if (stages.includes(currentMainSelected)) mainSelect.value = currentMainSelected;
+
+            const customSelect = document.getElementById('custom-stage-select');
+            const currentCustomSelected = customSelect.value;
+            customSelect.innerHTML = stages.map(s => `<option value="${s}">${s}</option>`).join('');
+            if (stages.includes(currentCustomSelected)) customSelect.value = currentCustomSelected;
+        }
+
+        function syncCatalogStageSelects() {
+            const globalStage = document.getElementById('active-stage-select').value;
+            document.querySelectorAll('.catalog-stage-select').forEach(sel => {
+                sel.value = globalStage;
+            });
+        }
+
+        function toggleStageCollapse(stageName) {
+            collapsedStages[stageName] = !collapsedStages[stageName];
+            renderCart();
+        }
+
+        function addCustomItem() {
+            const name = document.getElementById('custom-name').value.trim();
+            const price = parseInt(document.getElementById('custom-price').value) || 0;
+            const note = document.getElementById('custom-note').value.trim();
+            const targetStage = document.getElementById('custom-stage-select').value;
+            if (!name) { alert("Musíš zadat aspoň název vlastní věci!"); return; }
+
+            const existing = cart.find(i => i.name.toLowerCase() === name.toLowerCase() && i.stage === targetStage && i.note === note);
+            if (existing) { existing.qty += 1; } else {
+                cart.push({ uid: Date.now() + Math.random(), name: name, price: price, category: "Vlastní / Atypické", stage: targetStage, note: note, qty: 1 });
+            }
+            document.getElementById('custom-name').value = ''; document.getElementById('custom-price').value = '0'; document.getElementById('custom-note').value = '';
+            renderCart();
+        }
+
+        function renderCatalog() {
+            const term = document.getElementById('search').value.toLowerCase();
+            const container = document.getElementById('catalog-container');
+            const activeGlobalStage = document.getElementById('active-stage-select')?.value || stages[0];
+            container.innerHTML = '';
+            
+            for (const [cat, items] of Object.entries(technikaData)) {
+                const filtered = items.filter(i => i.name.toLowerCase().includes(term));
+                if (filtered.length === 0) continue;
+                const isOpen = term ? 'active' : '';
+                let html = `<div class="category-accordion ${isOpen}"><button class="category-trigger" onclick="this.parentElement.classList.toggle('active'); event.preventDefault();"><span>${cat}</span> <span style="background:rgba(255,255,255,0.1); padding: 2px 8px; border-radius:20px; font-size:0.75rem;">${filtered.length}</span></button><div class="category-content">`;
+                
+                filtered.forEach((i, idx) => {
+                    const cleanCat = cat.replace(/[^\w]/g, '');
+                    const cableSelectId = `cable-select-${cleanCat}-${idx}`;
+                    const trussSelectId = `truss-select-${cleanCat}-${idx}`;
+                    const stageSelectId = `stage-select-${cleanCat}-${idx}`;
+                    
+                    html += `
+                        <div class="item-row">
+                            <div style="flex-grow: 1; min-width: 0; word-break: break-word;">
+                                <strong style="font-size:0.9rem">${i.name}</strong><br>
+                                <small style="color:var(--text-muted)" class="price-tag">${i.price > 0 ? i.price + ' Kč' + (i.isCable || i.isTruss ? '/m' : '') : 'na dotaz'}</small>
+                            </div>
+                            <div class="item-controls">
+                                ${i.isCable ? `
+                                    <select id="${cableSelectId}" class="cable-select">
+                                        ${delkyKabelu.map(d => `<option value="${d}">${d}</option>`).join('')}
+                                    </select>
+                                ` : ''}
+
+                                ${i.isTruss ? `
+                                    <select id="${trussSelectId}" class="truss-select">
+                                        ${delkyTrussu.map(d => `<option value="${d}">${d}</option>`).join('')}
+                                    </select>
+                                ` : ''}
+                                
+                                <select id="${stageSelectId}" class="select-input catalog-stage-select" style="max-width: 110px;">
+                                    ${stages.map(s => `<option value="${s}" ${s === activeGlobalStage ? 'selected' : ''}>${s}</option>`).join('')}
+                                </select>
+
+                                <button class="btn btn-primary" onclick="handleAddToCart('${cat}', ${idx}, '${cableSelectId}', '${trussSelectId}', '${stageSelectId}')">Přidat ➕</button>
+                            </div>
+                        </div>`;
+                });
+                container.innerHTML += html + `</div></div>`;
+            }
+        }
+
+        function handleAddToCart(category, index, cableSelectId, trussSelectId, stageSelectId) {
+            const itemOriginal = technikaData[category][index];
+            let finalName = itemOriginal.name;
+            let finalPrice = itemOriginal.price;
+
+            if (itemOriginal.isCable) { 
+                const zvolenaDelka = document.getElementById(cableSelectId).value;
+                finalName = `${itemOriginal.name} (${zvolenaDelka})`; 
+                const metry = parseInt(zvolenaDelka) || 1;
+                finalPrice = itemOriginal.price * metry;
+            } else if (itemOriginal.isTruss) {
+                const zvolenaDelka = document.getElementById(trussSelectId).value;
+                finalName = `${itemOriginal.name.replace(' (mb)', '')} ${zvolenaDelka}`; 
+                const metry = parseInt(zvolenaDelka) || 1;
+                finalPrice = itemOriginal.price * metry;
+            }
+
+            const targetStage = document.getElementById(stageSelectId).value;
+
+            const existing = cart.find(i => i.name === finalName && i.stage === targetStage);
+            if (existing) { existing.qty += 1; } else {
+                cart.push({ uid: Date.now() + Math.random(), name: finalName, price: finalPrice, category: category, stage: targetStage, note: '', qty: 1 });
+            }
+            renderCart();
+        }
+
+        function renderCart() {
+            const container = document.getElementById('cart-container');
+            container.innerHTML = '';
+
+            if (cart.length === 0) {
+                container.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem; font-style: italic; text-align: center; padding: 20px;">Košík projektu je prázdný. 🛒</p>`;
+                calculateTotal();
+                return;
+            }
+
+            const grouped = {};
+            cart.forEach(item => {
+                if (!grouped[item.stage]) grouped[item.stage] = [];
+                grouped[item.stage].push(item);
+            });
+
+            for (const stageName of Object.keys(grouped)) {
+                const isCollapsed = collapsedStages[stageName] ? 'collapsed' : '';
+                
+                let html = `
+                    <div class="stage-accordion-wrapper ${isCollapsed}">
+                        <div class="stage-group-header" onclick="toggleStageCollapse('${stageName}')">
+                            <span>📍 ${stageName} <span style="font-size:0.8rem; font-weight:normal; color:var(--text-muted); margin-left:10px;">(${grouped[stageName].length} položek)</span></span>
+                            <span class="stage-arrow"></span>
+                        </div>
+                        <div class="stage-group-content">
+                            <table class="cart-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 35%;">Technika / Konstrukce</th>
+                                        <th style="width: 20%;">Změnit Stage</th>
+                                        <th style="width: 27%;">Poznámka 📝</th>
+                                        <th style="width: 12%;">Ks</th>
+                                        <th style="width: 6%;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                `;
+
+                grouped[stageName].forEach(item => {
+                    html += `
+                        <tr>
+                            <td style="font-weight:500;">
+                                ${item.name}<br>
+                                <small style="color:var(--text-muted)" class="price-tag">${item.price.toLocaleString('cs-CZ')} Kč/ks</small>
+                            </td>
+                            <td>
+                                <select class="select-input" onchange="updateItemStage(${item.uid}, this.value)">
+                                    ${stages.map(s => `<option value="${s}" ${item.stage === s ? 'selected' : ''}>${s}</option>`).join('')}
+                                </select>
+                            </td>
+                            <td>
+                                <input type="text" class="input-text" style="width:100%; padding:4px;" value="${item.note}" placeholder="poznámka..." oninput="updateItem(${item.uid}, 'note', this.value)">
+                            </td>
+                            <td>
+                                <input type="number" class="qty-input" min="1" value="${item.qty}" onchange="updateItem(${item.uid}, 'qty', this.value)">
+                            </td>
+                            <td>
+                                <button class="btn btn-danger" onclick="remove(${item.uid})">✕</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                html += `</tbody></table></div></div>`;
+                container.innerHTML += html;
+            }
+
+            calculateTotal();
+        }
+
+        function updateItem(uid, key, val) {
+            const item = cart.find(i => i.uid === uid);
+            if (item) item[key] = (key === 'qty') ? (parseInt(val) || 1) : val;
+            if (key === 'qty') calculateTotal();
+        }
+
+        function updateItemStage(uid, newStage) {
+            const item = cart.find(i => i.uid === uid);
+            if (!item) return;
+            const duplicate = cart.find(i => i.uid !== uid && i.name === item.name && i.stage === newStage && i.note === item.note);
+            if (duplicate) { duplicate.qty += item.qty; cart = cart.filter(i => i.uid !== uid); } else { item.stage = newStage; }
+            renderCart();
+        }
+
+        function remove(uid) { cart = cart.filter(i => i.uid !== uid); renderCart(); }
+
+        function calculateTotal() {
+            const total = cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
+            document.getElementById('total-price').innerText = total.toLocaleString('cs-CZ');
+
+            const discountPct = Math.min(Math.max(parseInt(document.getElementById('project-discount').value) || 0, 0), 100);
+            const finalWrapper = document.getElementById('final-price-wrapper');
+            
+            if (discountPct > 0) {
+                const discountedPrice = Math.round(total * (1 - (discountPct / 100)));
+                document.getElementById('final-price').innerText = discountedPrice.toLocaleString('cs-CZ');
+                finalWrapper.style.display = 'block';
+            } else {
+                finalWrapper.style.display = 'none';
+            }
+        }
+
+        function togglePriceDisplay() {
+            const show = document.getElementById('price-toggle').checked;
+            document.getElementById('price-summary').style.visibility = show ? 'visible' : 'hidden';
+            document.querySelectorAll('.price-tag').forEach(el => el.style.visibility = show ? 'visible' : 'hidden');
+        }
+
+        function formatDateCzech(dateString) {
+            if (!dateString) return "";
+            const [year, month, day] = dateString.split('-');
+            return `${day}. ${month}. ${year}`;
+        }
+
+        function exportState() {
+            const state = { 
+                projectName: document.getElementById('project-name').value, 
+                projectDateFrom: document.getElementById('project-date-from').value,
+                projectDateTo: document.getElementById('project-date-to').value,
+                projectLocation: document.getElementById('project-location').value,
+                stages: stages, 
+                cart: cart, 
+                discount: document.getElementById('project-discount').value 
+            };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state));
+            const dl = document.createElement('a'); dl.setAttribute("href", dataStr);
+            const filename = state.projectName ? state.projectName.replace(/\s+/g, '_') : 'projekt';
+            dl.setAttribute("download", `Projekt_${filename}.json`);
+            dl.click();
+        }
+
+        function importState(e) {
+            const file = e.target.files[0]; if (!file) return;
+            const r = new FileReader();
+            r.onload = function(evt) {
+                try {
+                    const res = JSON.parse(evt.target.result);
+                    document.getElementById('project-name').value = res.projectName || '';
+                    document.getElementById('project-date-from').value = res.projectDateFrom || '';
+                    document.getElementById('project-date-to').value = res.projectDateTo || '';
+                    document.getElementById('project-location').value = res.projectLocation || '';
+                    if(res.stages) stages = res.stages;
+                    if(res.cart) cart = res.cart;
+                    if(res.discount) document.getElementById('project-discount').value = res.discount;
+                    renderStages(); renderCatalog(); renderCart(); alert("Projekt byl úspěšně nahrán!");
+                } catch(err) { alert("Chyba při načítání souboru."); }
+            };
+            r.readAsText(file); e.target.value = '';
+        }
+
+        function exportToExcel() {
+            if (cart.length === 0) { alert('Projekt je prázdný.'); return; }
+            
+            const showPrice = document.getElementById('price-toggle').checked;
+            const projectName = document.getElementById('project-name').value || "NEPOJMENOVANÝ PROJEKT";
+            const dateFrom = formatDateCzech(document.getElementById('project-date-from').value);
+            const dateTo = formatDateCzech(document.getElementById('project-date-to').value);
+            
+            let finalDateString = "-";
+            if (dateFrom && dateTo) finalDateString = `${dateFrom} - ${dateTo}`;
+            else if (dateFrom) finalDateString = dateFrom;
+            else if (dateTo) finalDateString = dateTo;
+
+            const projectLocation = document.getElementById('project-location').value || "-";
+            const discountPct = Math.min(Math.max(parseInt(document.getElementById('project-discount').value) || 0, 0), 100);
+            
+            const sorted = [...cart].sort((a, b) => a.stage.localeCompare(b.stage) || a.category.localeCompare(b.category));
+            
+            const data = [];
+            data.push([`PRODUKČNÍ SOUPIS TECHNIKY`]);
+            data.push([`Projekt:`, projectName.toUpperCase()]);
+            data.push([`Datum konání:`, finalDateString]);
+            data.push([`Místo konání:`, projectLocation]);
+            data.push([]); 
+            
+            let currentStage = "";
+            let totalRowsToSum = []; 
+
+            sorted.forEach(item => {
+                if (item.stage !== currentStage) {
+                    data.push([]); 
+                    data.push([`LOKACE / STAGE: ${item.stage}`]); 
+                    const header = ["POLOŽKA / TECHNIKA", "KATEGORIE", "MNOŽSTVÍ (ks)", "POZNÁMKA"];
+                    if (showPrice) header.push("CENA / ks", "CELKEM");
+                    data.push(header);
+                    currentStage = item.stage;
+                }
+                
+                const excelRowNum = data.length + 1;
+                const row = [item.name, item.category, item.qty, item.note];
+                
+                if (showPrice) {
+                    row.push(item.price);
+                    row.push({ t: 'n', f: `C${excelRowNum}*E${excelRowNum}` });
+                    totalRowsToSum.push(`F${excelRowNum}`); 
+                }
+                data.push(row);
+            });
+
+            if (showPrice && totalRowsToSum.length > 0) {
+                data.push([]); 
+                
+                const currentExcelRow = data.length + 1;
+                const totalFormulaString = `${totalRowsToSum.join(',')}`;
+
+                if (discountPct > 0) {
+                    data.push(["Ceníková cena celkem", "", "", "", "", { t: 'n', f: `SUM(${totalFormulaString})` }]);
+                    data.push([`Sleva projektu (${discountPct} %)`, "", "", "", "", { t: 'n', f: `F${currentExcelRow}*(${discountPct}/100)` }]);
+                    data.push(["VÝSLEDNÁ CENA PRONÁJMU (PO SLEVĚ)", "", "", "", "", { t: 'n', f: `F${currentExcelRow}-F${currentExcelRow+1}` }]);
+                } else {
+                    data.push(["CELKOVÁ CENA PRONÁJMU AKCE", "", "", "", "", { t: 'n', f: `SUM(${totalFormulaString})` }]);
+                }
+            }
+
+            const ws = XLSX.utils.aoa_to_sheet(data);
+            ws['!cols'] = [{wch: 38}, {wch: 22}, {wch: 14}, {wch: 35}, {wch: 12}, {wch: 15}];
+
+            const range = XLSX.utils.decode_range(ws['!ref']);
+            for (let R = range.s.r; R <= range.e.r; ++R) {
+                for (let C = range.s.c; C <= range.e.c; ++C) {
+                    const cell_ref = XLSX.utils.encode_cell({c: C, r: R});
+                    if (!ws[cell_ref]) continue;
+                    if (showPrice && (C === 4 || C === 5) && R > 4) {
+                        ws[cell_ref].z = '#,##0" Kč"';
+                    }
+                }
+            }
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Soupis Techniky");
+            const fileFilename = projectName.replace(/\s+/g, '_');
+            XLSX.writeFile(wb, `Technika_${fileFilename}.xlsx`);
+        }
+    </script>
+</body>
+</html>

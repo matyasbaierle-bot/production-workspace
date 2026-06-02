@@ -4,7 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Production Workspace</title>
+    
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/cs.js"></script>
+
     <style>
         :root {
             --bg-main: #0f172a; --bg-card: #1e293b; --bg-input: #334155;
@@ -22,10 +29,11 @@
         .input-text { background: var(--bg-card); border: 1px solid var(--border); color: #fff; padding: 8px 12px; border-radius: 6px; font-size: 0.9rem; }
         .input-text:focus { border-color: var(--accent); outline: none; }
         
-        .date-range-group { display: flex; align-items: center; gap: 8px; background: rgba(0,0,0,0.15); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border); }
-        .date-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
-        .input-date { background: transparent; border: none; color: #fff; font-size: 0.9rem; outline: none; cursor: pointer; }
-        .input-date::-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+        /* Nový styl pro rozsah dat */
+        .date-picker-wrapper { display: flex; align-items: center; gap: 8px; background: var(--bg-card); padding: 8px 12px; border-radius: 6px; border: 1px solid var(--border); cursor: pointer; min-width: 240px; }
+        .date-picker-wrapper:focus-within { border-color: var(--accent); }
+        .date-picker-icon { font-size: 0.9rem; color: var(--accent); user-select: none; }
+        .input-date-range { background: transparent; border: none; color: #fff; font-size: 0.9rem; outline: none; cursor: pointer; width: 100%; }
 
         .grid-layout { display: grid; grid-template-columns: 1fr 1.3fr; gap: 20px; }
         @media (max-width: 1100px) { .grid-layout { grid-template-columns: 1fr; } }
@@ -79,6 +87,9 @@
         .controls-footer { margin-top: 20px; display: flex; flex-direction: column; gap: 15px; border-top: 1px solid var(--border); padding-top: 15px; }
         .footer-top-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
         .price-box { display: flex; flex-direction: column; gap: 4px; text-align: right; }
+
+        /* Drobné úpravy pro vzhled tmavého kalendáře flatpickr */
+        .flatpickr-calendar.dark { background: #1e293b !important; box-shadow: 0 10px 25px rgba(0,0,0,0.5) !important; border: 1px solid var(--border) !important; }
     </style>
 </head>
 <body>
@@ -89,11 +100,9 @@
                 <div class="project-details-bar">
                     <input type="text" id="project-name" class="input-text" style="width: 250px;" placeholder="📁 Název akce / projektu">
                     
-                    <div class="date-range-group">
-                        <span class="date-label">📅 OD:</span>
-                        <input type="date" id="project-date-from" class="input-date">
-                        <span class="date-label" style="border-left: 1px solid var(--border); padding-left: 10px;">📆 DO:</span>
-                        <input type="date" id="project-date-to" class="input-date">
+                    <div class="date-picker-wrapper" onclick="document.getElementById('project-date-range').focus()">
+                        <span class="date-picker-icon">📅</span>
+                        <input type="text" id="project-date-range" class="input-date-range" placeholder="Vybrat datum (Od - Do)">
                     </div>
 
                     <input type="text" id="project-location" class="input-text" style="width: 220px;" placeholder="📍 Místo konání">
@@ -175,8 +184,8 @@
     </div>
 
     <script>
-        // Data se teď načítají asynchronně ze souboru fp_list.json
         let technikaData = {};
+        let datePickerInstance = null; // Instance nového kalendáře
 
         const delkyKabelu = ["1m", "2m", "5m", "10m", "15m", "20m"];
         const delkyTrussu = ["1m", "2m", "3m", "4m"];
@@ -185,7 +194,19 @@
         let collapsedStages = {};
 
         window.onload = function() {
-            // NAČTENÍ DAT ZE EXTERNÍHO JSONU
+            // Inicializace pokročilého kalendáře Flatpickr (Range Mode)
+            datePickerInstance = flatpickr("#project-date-range", {
+                mode: "range",
+                locale: "cs",
+                dateFormat: "d. m. Y",
+                theme: "dark",
+                allowInput: false,
+                onClose: function(selectedDates, dateStr, instance) {
+                    // Volitelně akce po zavření kalendáře
+                }
+            });
+
+            // Načtení dat z externího souboru
             fetch('fp_list.json')
                 .then(response => {
                     if (!response.ok) throw new Error('Nepodařilo se načíst fp_list.json');
@@ -199,7 +220,7 @@
                 })
                 .catch(error => {
                     console.error(error);
-                    alert("Chyba: Soubor 'fp_list.json' musí být ve stejné složce jako index.html a web musí běžet na serveru (např. GitHub Pages).");
+                    alert("Chyba: Ujisti se, že soubor 'fp_list.json' je nahrán hned vedle index.html.");
                 });
         };
 
@@ -450,17 +471,10 @@
             document.querySelectorAll('.price-tag').forEach(el => el.style.visibility = show ? 'visible' : 'hidden');
         }
 
-        function formatDateCzech(dateString) {
-            if (!dateString) return "";
-            const [year, month, day] = dateString.split('-');
-            return `${day}. ${month}. ${year}`;
-        }
-
         function exportState() {
             const state = { 
                 projectName: document.getElementById('project-name').value, 
-                projectDateFrom: document.getElementById('project-date-from').value,
-                projectDateTo: document.getElementById('project-date-to').value,
+                projectDateRange: document.getElementById('project-date-range').value,
                 projectLocation: document.getElementById('project-location').value,
                 stages: stages, 
                 cart: cart, 
@@ -480,9 +494,12 @@
                 try {
                     const res = JSON.parse(evt.target.result);
                     document.getElementById('project-name').value = res.projectName || '';
-                    document.getElementById('project-date-from').value = res.projectDateFrom || '';
-                    document.getElementById('project-date-to').value = res.projectDateTo || '';
                     document.getElementById('project-location').value = res.projectLocation || '';
+                    
+                    if (res.projectDateRange && datePickerInstance) {
+                        datePickerInstance.setDate(res.projectDateRange);
+                    }
+                    
                     if(res.stages) stages = res.stages;
                     if(res.cart) cart = res.cart;
                     if(res.discount) document.getElementById('project-discount').value = res.discount;
@@ -497,14 +514,7 @@
             
             const showPrice = document.getElementById('price-toggle').checked;
             const projectName = document.getElementById('project-name').value || "NEPOJMENOVANÝ PROJEKT";
-            const dateFrom = formatDateCzech(document.getElementById('project-date-from').value);
-            const dateTo = formatDateCzech(document.getElementById('project-date-to').value);
-            
-            let finalDateString = "-";
-            if (dateFrom && dateTo) finalDateString = `${dateFrom} - ${dateTo}`;
-            else if (dateFrom) finalDateString = dateFrom;
-            else if (dateTo) finalDateString = dateTo;
-
+            const dateRange = document.getElementById('project-date-range').value || "-";
             const projectLocation = document.getElementById('project-location').value || "-";
             const discountPct = Math.min(Math.max(parseInt(document.getElementById('project-discount').value) || 0, 0), 100);
             
@@ -513,7 +523,7 @@
             const data = [];
             data.push([`PRODUKČNÍ SOUPIS TECHNIKY`]);
             data.push([`Projekt:`, projectName.toUpperCase()]);
-            data.push([`Datum konání:`, finalDateString]);
+            data.push([`Datum konání:`, dateRange]);
             data.push([`Místo konání:`, projectLocation]);
             data.push([]); 
             
